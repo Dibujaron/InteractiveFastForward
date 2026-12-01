@@ -1,0 +1,8 @@
+<Project>
+	<PropertyGroup>
+		<!-- Railroader install dir (for game assembly references) -->
+		<RrInstallDir>D:\SteamLibrary\steamapps\common\Railroader</RrInstallDir>
+		<!-- Optional: where the built mod folder is assembled. Defaults to ..\build\Mods\InteractiveFastForward -->
+		<!-- <ModOutputDir>D:\SteamLibrary\steamapps\common\Railroader\Mods\InteractiveFastForward</ModOutputDir> -->
+	</PropertyGroup>
+</Project>
