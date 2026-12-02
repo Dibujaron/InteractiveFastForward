@@ -4,7 +4,7 @@ A Railroader mod that replaces the gray fast-forward screen with a live, full-sc
 
 ## What it does
 - **Full-screen map:** when fast forward starts, the map fills the whole screen under the game's HUD. It isn't a window. The 3D camera turns off behind it, as it does under the stock gray screen, so fast forward runs at full speed.
-- **Smooth transitions:** at the start, a cover with a small "Preparing map" spinner hides the map rebuild, then dissolves to reveal the map. At the end, the 3D view warms up under the map before the map fades away.
+- **Smooth transitions:** at the start, a cover with a small spinner hides the map rebuild, then dissolves to reveal the map. At the end, the 3D view warms up under the map before the map fades away.
 - **Smooth icons:** each map icon continues along its recent motion between the game's position updates, which evens out the uneven steps of fast-forward movement.
 - **Follow all (default):** the map pans and zooms smoothly to keep every waypoint loco in view, leaving room for the status card. If you drag or scroll, it switches to free view. Click **Follow all** to turn it back on.
 - **Follow one:** each loco row has an eye button that tracks that loco. You can still zoom while following one. Dragging switches to free view, and clicking the eye again goes back to Follow all.

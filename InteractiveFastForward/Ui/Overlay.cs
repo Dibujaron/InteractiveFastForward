@@ -178,7 +178,7 @@ namespace InteractiveFastForward.Ui
             hudGo.SetActive(false);
         }
 
-        /// <summary>Small centered pill: rotating accent arc and a label.</summary>
+        /// <summary>Centered rounded tile with a rotating accent arc.</summary>
         private void BuildSpinner(Transform parent)
         {
             RectTransform pill = Theme.Rect("Spinner", parent);
@@ -188,7 +188,7 @@ namespace InteractiveFastForward.Ui
             _spinnerGroup.blocksRaycasts = false;
             Theme.Background(pill.gameObject, Theme.Panel, Theme.Rounded);
             HorizontalLayoutGroup h = pill.gameObject.AddComponent<HorizontalLayoutGroup>();
-            h.padding = new RectOffset(14, 18, 10, 10);
+            h.padding = new RectOffset(13, 13, 13, 13);
             h.spacing = 10f;
             h.childAlignment = TextAnchor.MiddleLeft;
             h.childControlWidth = h.childControlHeight = true;
@@ -198,8 +198,8 @@ namespace InteractiveFastForward.Ui
 
             RectTransform slot = Theme.Rect("Slot", pill);
             LayoutElement le = slot.gameObject.AddComponent<LayoutElement>();
-            le.preferredWidth = le.minWidth = 18f;
-            le.preferredHeight = le.minHeight = 18f;
+            le.preferredWidth = le.minWidth = 28f;
+            le.preferredHeight = le.minHeight = 28f;
             _spinnerArc = Theme.Rect("Arc", slot);
             _spinnerArc.anchorMin = Vector2.zero;
             _spinnerArc.anchorMax = Vector2.one;
@@ -208,9 +208,6 @@ namespace InteractiveFastForward.Ui
             arc.sprite = Icons.Arc;
             arc.color = Theme.Accent;
             arc.raycastTarget = false;
-
-            TMPro.TextMeshProUGUI label = Theme.Label(pill, "Label", 13f, Theme.Text);
-            label.text = "Preparing map";
         }
 
         private void SetPhase(Phase phase)
