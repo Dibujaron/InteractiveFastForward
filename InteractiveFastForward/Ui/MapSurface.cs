@@ -250,23 +250,7 @@ namespace InteractiveFastForward.Ui
                 return;
             }
 
-            // Follow all: frame the bounding box of every loco in the visible area right of the card.
-            IReadOnlyList<BaseLocomotive> locos = Locos?.Invoke();
-            if (locos == null || locos.Count == 0) return;
-            float minX = float.MaxValue, maxX = float.MinValue, minZ = float.MaxValue, maxZ = float.MinValue;
-            int n = 0;
-            foreach (BaseLocomotive loco in locos)
-            {
-                if (loco == null) continue;
-                Vector3 p = loco.GetCenterPosition();
-                minX = Mathf.Min(minX, p.x); maxX = Mathf.Max(maxX, p.x);
-                minZ = Mathf.Min(minZ, p.z); maxZ = Mathf.Max(maxZ, p.z);
-                n++;
-            }
-            if (n == 0) return;
-            float halfW = (maxX - minX) * 0.5f * FitPadding;
-            float halfH = (maxZ - minZ) * 0.5f * FitPadding;
-            float targetSize = Mathf.Max(FitMinHalfHeight, halfH, halfW / (aspect * (1f - inset)));
+            if (!TryFrameAll(cam, out float targetSize, out Vector2 mid)) return;
             // Zoom out promptly so nobody leaves the frame; zoom in slowly; ignore small changes so the view stays calm.
             float currentSize = cam.orthographicSize;
             bool zoomingOut = targetSize > currentSize;
@@ -282,8 +266,71 @@ namespace InteractiveFastForward.Ui
                 if (gap < 0.01f) _zoomSettling = false; // arrived; small drift is ignored until it exceeds the dead zone
             }
             float size = cam.orthographicSize;
-            Vector3 center = new Vector3((minX + maxX) * 0.5f - inset * size * aspect, current.y, (minZ + maxZ) * 0.5f);
+            Vector3 center = new Vector3(mid.x - inset * size * aspect, current.y, mid.y);
             cam.transform.localPosition = Vector3.Lerp(cam.transform.localPosition, center, k);
+        }
+
+        /// <summary>
+        /// Follow-all framing: the zoom (orthographic half-height) that fits every loco in the area right of the card, and
+        /// the middle of their bounding box (game x, z).
+        /// </summary>
+        private bool TryFrameAll(Camera cam, out float size, out Vector2 mid)
+        {
+            size = 0f;
+            mid = Vector2.zero;
+            IReadOnlyList<BaseLocomotive> locos = Locos?.Invoke();
+            if (locos == null) return false;
+            float minX = float.MaxValue, maxX = float.MinValue, minZ = float.MaxValue, maxZ = float.MinValue;
+            int n = 0;
+            foreach (BaseLocomotive loco in locos)
+            {
+                if (loco == null) continue;
+                Vector3 p = loco.GetCenterPosition();
+                minX = Mathf.Min(minX, p.x); maxX = Mathf.Max(maxX, p.x);
+                minZ = Mathf.Min(minZ, p.z); maxZ = Mathf.Max(maxZ, p.z);
+                n++;
+            }
+            if (n == 0) return false;
+            float aspect = Mathf.Max(0.1f, cam.aspect);
+            float inset = Mathf.Clamp01(LeftInsetPixels / Mathf.Max(1, Screen.width));
+            float halfW = (maxX - minX) * 0.5f * FitPadding;
+            float halfH = (maxZ - minZ) * 0.5f * FitPadding;
+            size = Mathf.Max(FitMinHalfHeight, halfH, halfW / (aspect * (1f - inset)));
+            mid = new Vector2((minX + maxX) * 0.5f, (minZ + maxZ) * 0.5f);
+            return true;
+        }
+
+        /// <summary>
+        /// Jump straight to the current view mode's framing, with no easing. Used behind the loading cover so the map
+        /// appears already in place instead of starting from the map window's last zoom and gliding over.
+        /// </summary>
+        public void SnapToFraming()
+        {
+            if (!_acquired || _builder == null || _builder.mapCamera == null) return;
+            Camera cam = _builder.mapCamera;
+            float aspect = Mathf.Max(0.1f, cam.aspect);
+            float inset = Mathf.Clamp01(LeftInsetPixels / Mathf.Max(1, Screen.width));
+            Vector2 mid;
+            if (Mode == ViewMode.FollowOne && Target != null)
+            {
+                Vector3 p = Target.GetCenterPosition();
+                mid = new Vector2(p.x, p.z);
+            }
+            else if (Mode == ViewMode.FollowAll && TryFrameAll(cam, out float size, out mid))
+            {
+                // MapBuilder.Zoom maps delta to size + delta * sqrt(size) * 5, so this lands exactly on the target
+                // (within its zoom limits) and rescales icons and lines on the way.
+                float current = cam.orthographicSize;
+                _builder.Zoom((size - current) / Mathf.Max(0.001f, Mathf.Sqrt(current) * 5f), new Vector2(0.5f, 0.5f));
+            }
+            else
+            {
+                return;
+            }
+            Vector3 pos = cam.transform.localPosition;
+            cam.transform.localPosition = new Vector3(mid.x - inset * cam.orthographicSize * aspect, pos.y, mid.y);
+            _zoomVelocity = 0f;
+            _zoomSettling = false;
         }
 
         /// <summary>Viewport point at the middle of the area right of the card.</summary>

@@ -395,6 +395,12 @@ namespace InteractiveFastForward.Ui
                         SetPhase(Phase.FadingOut);
                         break;
                     }
+                    if (_phaseFrames == 2)
+                    {
+                        // Frame the locos now, behind the cover, so the map is revealed already in place.
+                        _surface.LeftInsetPixels = _hud.CoverWidthPixels(CanvasScale);
+                        _surface.SnapToFraming();
+                    }
                     if (_phaseFrames >= 2 + WarmFrames) SetPhase(Phase.Revealing);
                     break;
 
