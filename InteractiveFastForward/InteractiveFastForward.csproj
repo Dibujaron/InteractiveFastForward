@@ -7,7 +7,7 @@
     <LangVersion>latest</LangVersion>
     <AssemblyName>InteractiveFastForward</AssemblyName>
     <RootNamespace>InteractiveFastForward</RootNamespace>
-    <Version>0.1.0</Version>
+    <Version>0.1.1</Version>
     <AppendTargetFrameworkToOutputPath>false</AppendTargetFrameworkToOutputPath>
     <GenerateDocumentationFile>false</GenerateDocumentationFile>
     <RrInstallDir Condition="'$(RrInstallDir)' == ''">D:\SteamLibrary\steamapps\common\Railroader</RrInstallDir>
@@ -18,10 +18,14 @@
 
   <ItemGroup>
     <PackageReference Include="Microsoft.NETFramework.ReferenceAssemblies" Version="1.0.3" PrivateAssets="all" />
+    <!-- The game has no Harmony (a 0Harmony.dll in Railroader_Data/Managed comes from Railloader), so we ship one
+         beside our DLL: 2.4.3, the version other mods ship. Compile against an old 2.x so whichever Harmony 2.x
+         another mod loaded first also satisfies the reference. -->
+    <PackageReference Include="Lib.Harmony" Version="2.0.4" PrivateAssets="all" ExcludeAssets="runtime" />
+    <PackageDownload Include="Lib.Harmony" Version="[2.4.3]" />
   </ItemGroup>
 
   <ItemGroup>
-    <Reference Include="0Harmony"><HintPath>$(RrManagedDir)\0Harmony.dll</HintPath><Private>False</Private></Reference>
     <Reference Include="Railroader"><HintPath>$(RrManagedDir)\Railroader.dll</HintPath><Private>False</Private></Reference>
     <Reference Include="Railroader.Modding"><HintPath>$(RrManagedDir)\Railroader.Modding.dll</HintPath><Private>False</Private></Reference>
     <Reference Include="UnityEngine"><HintPath>$(RrManagedDir)\UnityEngine.dll</HintPath><Private>False</Private></Reference>
@@ -37,6 +41,7 @@
   <Target Name="AssembleMod" AfterTargets="Build">
     <MakeDir Directories="$(ModOutputDir)" />
     <Copy SourceFiles="$(TargetPath);$(MSBuildThisFileDirectory)..\Info.json;$(MSBuildThisFileDirectory)..\LICENSE.txt" DestinationFolder="$(ModOutputDir)" />
+    <Copy SourceFiles="$(NuGetPackageRoot)lib.harmony\2.4.3\lib\net48\0Harmony.dll" DestinationFolder="$(ModOutputDir)" />
   </Target>
 
 </Project>
