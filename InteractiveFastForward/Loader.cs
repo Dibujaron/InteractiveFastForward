@@ -2,6 +2,7 @@ using System;
 using System.IO;
 using System.Linq;
 using System.Reflection;
+using System.Runtime.CompilerServices;
 using Railroader.Modding;
 
 namespace InteractiveFastForward
@@ -22,7 +23,7 @@ namespace InteractiveFastForward
             HarmonyResolver.Install();
             try
             {
-                Patching.Apply(modContext);
+                ApplyPatches(modContext);
                 Log("Loaded");
             }
             catch (Exception ex)
@@ -36,6 +37,11 @@ namespace InteractiveFastForward
             Ui.Overlay.Shutdown();
             Patching.Remove(Context?.ModIdentifier);
         }
+
+        // Its own method so the JIT doesn't load Patching (and its Harmony field) while compiling OnModLoad,
+        // which would fail before HarmonyResolver is installed.
+        [MethodImpl(MethodImplOptions.NoInlining)]
+        private static void ApplyPatches(IModContext modContext) => Patching.Apply(modContext);
 
         internal static void Log(string message) => Context?.Log.Info($"[InteractiveFastForward] {message}");
         internal static void LogError(string message) => Context?.Log.Error($"[InteractiveFastForward] {message}");
