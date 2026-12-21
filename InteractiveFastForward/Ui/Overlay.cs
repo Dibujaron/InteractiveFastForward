@@ -256,6 +256,7 @@ namespace InteractiveFastForward.Ui
                 chrome.CloseWindow();
             }
 
+            _surface.BeginRun(); // the camera's spot now, while it is still on; the loco to frame is chosen once from it
             _surface.SetMode(ViewMode.FollowAll);
 
             _spinnerGroup.transform.localScale = Vector3.one * CanvasScale;

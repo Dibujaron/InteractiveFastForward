@@ -56,17 +56,19 @@ namespace InteractiveFastForward.Ui
         /// follow-all frames the group around the loco closest to this point (author, 2026-12-20, playthrough 1; the camera, not the player, 2026-12-21).
         /// </summary>
         private Vector2? _cameraPoint;
-        /// <summary>The loco the framed group is built around, kept until another one is clearly closer to the camera.</summary>
+        /// <summary>
+        /// The loco the framed group is built around: the one closest to the camera when fast forward started, chosen once
+        /// and kept for the whole run (author, 2026-12-21, playthrough 2: "that choice should be made once, when FF
+        /// starts"). Before, it was re-chosen every frame, so a loco driving toward the camera's spot took the view over.
+        /// </summary>
         private BaseLocomotive _anchor;
-        /// <summary>A new loco takes over as the anchor only when it is closer than this fraction of the old one's distance...</summary>
-        private const float AnchorSwitchRatio = 0.8f;
-        /// <summary>...and closer by at least this many metres, so two locos at similar distances don't make the view hop.</summary>
-        private const float AnchorSwitchMargin = 500f;
+        /// <summary>The anchor's last known position (game x, z), to pick a stand-in near it if the anchor leaves the list.</summary>
+        private Vector2 _anchorLastPoint;
 
         /// <summary>Name of the game's camera view cone on the map (a Map-layer object beside the main camera).</summary>
         private const string ViewIndicatorName = "Map View Indicator";
-        /// <summary>Renderers of the camera view cone this surface switched off, to switch back on at release.</summary>
-        private readonly List<Renderer> _hiddenIndicators = new List<Renderer>();
+        /// <summary>Parts of the camera view cone (Canvas, Renderers, Colliders) this surface switched off, to switch back on at release.</summary>
+        private readonly List<Component> _hiddenIndicators = new List<Component>();
 
         private RawImage _image;
         private Material _material;
@@ -131,12 +133,24 @@ namespace InteractiveFastForward.Ui
             _builder.Rebuild();
             if (centerGamePosition.HasValue) _builder.SetMapCenter(centerGamePosition.Value);
             _builder.Zoom(0f, new Vector2(0.5f, 0.5f)); // refresh icon/line scale for the new size
-            _cameraPoint = CameraPoint();
-            _anchor = null;
+            if (!_runStarted) BeginRun();
             HideViewIndicator();
             _image.enabled = true;
             _acquired = true;
             return true;
+        }
+
+        private bool _runStarted;
+
+        /// <summary>
+        /// Start of a fast forward run: note where the 3D camera is now and forget the previous run's anchor, so the loco
+        /// to frame is chosen afresh, once, for this run. Called when fast forward starts, before the camera turns off.
+        /// </summary>
+        public void BeginRun()
+        {
+            _cameraPoint = CameraPoint();
+            _anchor = null;
+            _runStarted = true;
         }
 
         private static Vector2? CameraPoint()
@@ -162,44 +176,88 @@ namespace InteractiveFastForward.Ui
         /// <summary>
         /// Switch off the camera view cone the map draws where the player is looking (author, 2026-12-20, playthrough 1).
         /// During fast forward the player isn't looking anywhere, and the cone sits over the trains. The game has no code
-        /// for it; it is a scene object named "Map View Indicator" next to the main camera, so it is found by name, plus
-        /// any other Map-layer renderer under the main camera. Only renderers are switched off, so nothing that moves or
-        /// owns it notices.
+        /// for it. It is a scene object "Map View Indicator" (level7), a child of "Main Camera" on the Map layer: a
+        /// world-space Canvas with an Image and a SphereCollider, no Renderer. Version 8fe86a4 looked only for Renderers,
+        /// found none and logged "No camera view cone found" (playthrough 2, 2026-12-21). Now the Canvas itself is switched
+        /// off (which hides every graphic under it), plus any Map-layer Renderer and Collider under the main camera, so it
+        /// can't be drawn or clicked. The GameObject stays active, so nothing that moves or owns it notices. It is checked
+        /// again every frame in case something switches it back on.
         /// </summary>
         private void HideViewIndicator()
         {
             try
             {
-                var found = new HashSet<Renderer>();
-                GameObject named = GameObject.Find(ViewIndicatorName);
-                if (named != null)
-                    foreach (Renderer r in named.GetComponentsInChildren<Renderer>()) found.Add(r);
+                int mapLayer = Layers.Map;
+                var roots = new List<GameObject>();
                 GameObject mainCamera = GameObject.FindWithTag("MainCamera");
                 if (mainCamera != null)
                 {
-                    int mapLayer = Layers.Map;
-                    foreach (Renderer r in mainCamera.GetComponentsInChildren<Renderer>())
-                        if (r.gameObject.layer == mapLayer) found.Add(r);
+                    Transform child = mainCamera.transform.Find(ViewIndicatorName);
+                    if (child != null) roots.Add(child.gameObject);
+                    roots.Add(mainCamera);
                 }
-                foreach (Renderer r in found)
+                GameObject named = GameObject.Find(ViewIndicatorName);
+                if (named != null) roots.Add(named);
+
+                foreach (GameObject root in roots)
                 {
-                    if (r == null || !r.enabled) continue;
-                    r.enabled = false;
-                    _hiddenIndicators.Add(r);
+                    bool isIndicator = root.name == ViewIndicatorName;
+                    foreach (Canvas c in root.GetComponentsInChildren<Canvas>(true))
+                        if (isIndicator || c.gameObject.layer == mapLayer) Hide(c);
+                    foreach (Renderer r in root.GetComponentsInChildren<Renderer>(true))
+                        if (isIndicator || r.gameObject.layer == mapLayer) Hide(r);
+                    foreach (Collider col in root.GetComponentsInChildren<Collider>(true))
+                        if (isIndicator || col.gameObject.layer == mapLayer) Hide(col);
                 }
                 if (_hiddenIndicators.Count == 0) Loader.Log("No camera view cone found to hide on the map");
+                else Loader.Log($"Camera view cone hidden on the map ({_hiddenIndicators.Count} parts)");
             }
             catch (Exception ex)
             {
                 Loader.LogError($"Hiding the camera view cone: {ex.Message}");
             }
+
+            void Hide(Component c)
+            {
+                if (c == null || _hiddenIndicators.Contains(c) || !IsOn(c)) return;
+                SetOn(c, false);
+                _hiddenIndicators.Add(c);
+            }
+        }
+
+        /// <summary>Keep the hidden view cone parts off while the map is up.</summary>
+        private void KeepViewIndicatorHidden()
+        {
+            for (int i = 0; i < _hiddenIndicators.Count; i++)
+            {
+                Component c = _hiddenIndicators[i];
+                if (c != null && IsOn(c)) SetOn(c, false);
+            }
         }
 
         private void ShowViewIndicator()
         {
-            foreach (Renderer r in _hiddenIndicators)
-                if (r != null) r.enabled = true;
+            foreach (Component c in _hiddenIndicators)
+                if (c != null) SetOn(c, true);
             _hiddenIndicators.Clear();
+        }
+
+        private static bool IsOn(Component c) => c switch
+        {
+            Behaviour b => b.enabled,
+            Renderer r => r.enabled,
+            Collider col => col.enabled,
+            _ => false
+        };
+
+        private static void SetOn(Component c, bool on)
+        {
+            switch (c)
+            {
+                case Behaviour b: b.enabled = on; break;
+                case Renderer r: r.enabled = on; break;
+                case Collider col: col.enabled = on; break;
+            }
         }
 
         public void Release()
@@ -209,6 +267,7 @@ namespace InteractiveFastForward.Ui
             _zoomVelocity = 0f;
             _dragging = false;
             _anchor = null;
+            _runStarted = false;
             ShowViewIndicator();
             try
             {
@@ -298,6 +357,7 @@ namespace InteractiveFastForward.Ui
             if (!cam.gameObject.activeSelf) _builder.SetVisible(true);
             EnsureRenderTexture();
             if (cam.targetTexture != _rt) cam.targetTexture = _rt;
+            KeepViewIndicatorHidden();
 
             float dt = Time.unscaledDeltaTime;
 
@@ -396,6 +456,7 @@ namespace InteractiveFastForward.Ui
             float widthPerSize = 2f * aspect * Mathf.Max(0.05f, 1f - inset);
             float maxSize = Mathf.Max(FitMinHalfHeight, Mathf.Min(FitMaxHalfHeight, GameMaxOrthoSize * _builder.windowSizeFactor));
 
+            int anchor = PickAnchor(); // chosen on the first framing of the run, then kept
             Rect bounds = Bounds(float.NegativeInfinity, float.NegativeInfinity, float.PositiveInfinity, float.PositiveInfinity, out _, out _);
             if (SizeFor(bounds) > maxSize)
             {
@@ -405,7 +466,6 @@ namespace InteractiveFastForward.Ui
                 // When the camera's position is known, only boxes holding the loco closest to the camera count, so the
                 // view shows the group nearest where the camera was (author, 2026-12-20, playthrough 1). Shifting a box
                 // that way never pushes the anchor out, since the anchor is itself one of the locos the edges stop at.
-                int anchor = PickAnchor();
                 Vector2 anchorPoint = anchor >= 0 ? _framePoints[anchor] : Vector2.zero;
                 float boxW = maxSize * widthPerSize / FitPadding;
                 float boxH = 2f * maxSize / FitPadding;
@@ -449,32 +509,35 @@ namespace InteractiveFastForward.Ui
         }
 
         /// <summary>
-        /// Index in the frame lists of the loco closest to the camera, or -1 when the camera's position is unknown. The
-        /// previous anchor stays while it is listed unless another loco is clearly closer.
+        /// Index in the frame lists of the anchor loco, or -1 when the camera's position is unknown. The anchor is chosen
+        /// once per run (the loco closest to where the camera was when fast forward started) and kept however the locos
+        /// move. Only if it drops off the list does a stand-in take over: the loco closest to where the anchor was last
+        /// seen, so the view stays on the same part of the map.
         /// </summary>
         private int PickAnchor()
         {
             if (!_cameraPoint.HasValue) return -1;
-            Vector2 eye = _cameraPoint.Value;
-            int closest = -1, previous = -1;
+            for (int k = 0; k < _frameLocos.Count; k++)
+                if (_frameLocos[k] == _anchor)
+                {
+                    _anchorLastPoint = _framePoints[k];
+                    return k;
+                }
+            Vector2 from = _anchor != null ? _anchorLastPoint : _cameraPoint.Value;
+            int closest = -1;
             float closestDist = float.MaxValue;
             for (int k = 0; k < _framePoints.Count; k++)
             {
-                float d = Vector2.Distance(eye, _framePoints[k]);
+                float d = Vector2.Distance(from, _framePoints[k]);
                 if (d < closestDist)
                 {
                     closestDist = d;
                     closest = k;
                 }
-                if (_frameLocos[k] == _anchor) previous = k;
             }
-            if (previous >= 0 && previous != closest)
-            {
-                float previousDist = Vector2.Distance(eye, _framePoints[previous]);
-                bool clearlyCloser = closestDist < previousDist * AnchorSwitchRatio && previousDist - closestDist > AnchorSwitchMargin;
-                if (!clearlyCloser) closest = previous;
-            }
-            _anchor = closest >= 0 ? _frameLocos[closest] : null;
+            if (closest < 0) return -1;
+            _anchor = _frameLocos[closest];
+            _anchorLastPoint = _framePoints[closest];
             return closest;
         }
 

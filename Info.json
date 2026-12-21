@@ -1,6 +1,6 @@
 {
     "identifier": "dibujaron/interactivefastforward",
-    "version": "0.1.1",
+    "version": "0.1.2",
     "name": "Interactive Fast Forward",
     "author": "dibujaron",
     "description": "Fast forward without the gray screen. Watch your trains on a full-screen live map that follows your waypoint locos, with a status card showing the clock, speed multiplier and each loco's progress.",
