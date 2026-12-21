@@ -28,6 +28,7 @@
   <ItemGroup>
     <Reference Include="Railroader"><HintPath>$(RrManagedDir)\Railroader.dll</HintPath><Private>False</Private></Reference>
     <Reference Include="Railroader.Modding"><HintPath>$(RrManagedDir)\Railroader.Modding.dll</HintPath><Private>False</Private></Reference>
+    <Reference Include="KeyValue.Runtime"><HintPath>$(RrManagedDir)\KeyValue.Runtime.dll</HintPath><Private>False</Private></Reference>
     <Reference Include="UnityEngine"><HintPath>$(RrManagedDir)\UnityEngine.dll</HintPath><Private>False</Private></Reference>
     <Reference Include="UnityEngine.CoreModule"><HintPath>$(RrManagedDir)\UnityEngine.CoreModule.dll</HintPath><Private>False</Private></Reference>
     <Reference Include="UnityEngine.UIModule"><HintPath>$(RrManagedDir)\UnityEngine.UIModule.dll</HintPath><Private>False</Private></Reference>

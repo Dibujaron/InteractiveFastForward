@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Linq;
 using Game;
 using HarmonyLib;
+using InteractiveFastForward.Patches;
 using Model;
 using UI;
 using UI.Map;
@@ -105,6 +106,25 @@ namespace InteractiveFastForward.Ui
             catch (Exception ex)
             {
                 Loader.LogError($"End failed: {ex}");
+            }
+        }
+
+        /// <summary>
+        /// Follow a loco on the map (from the Engine Roster's follow button). Returns false when the overlay isn't up, so
+        /// the caller lets the game handle it as usual.
+        /// </summary>
+        public static bool Follow(BaseLocomotive loco)
+        {
+            if (!IsActive || loco == null || _instance._surface == null) return false;
+            try
+            {
+                _instance._surface.SetMode(ViewMode.FollowOne, loco);
+                return true;
+            }
+            catch (Exception ex)
+            {
+                Loader.LogError($"Follow failed: {ex}");
+                return false;
             }
         }
 
@@ -297,7 +317,10 @@ namespace InteractiveFastForward.Ui
         {
             if (_session == null) return Array.Empty<BaseLocomotive>();
             List<BaseLocomotive> list = WaypointLocos(_session);
-            return list ?? (IReadOnlyList<BaseLocomotive>)Array.Empty<BaseLocomotive>();
+            if (list == null) return Array.Empty<BaseLocomotive>();
+            // Locos paused between Waypoint Queue stops are off the game's list, but fast forward is still waiting on them.
+            List<BaseLocomotive> held = WaypointQueueGrace.HeldLocos(list).ToList();
+            return held.Count == 0 ? list : list.Concat(held).ToList();
         }
 
         private static float CanvasScale

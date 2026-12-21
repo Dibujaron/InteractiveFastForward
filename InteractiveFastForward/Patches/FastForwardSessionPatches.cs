@@ -51,6 +51,12 @@ namespace InteractiveFastForward.Patches
     [HarmonyPatch(typeof(FastForwardSession), nameof(FastForwardSession.Start))]
     internal static class StartPatch
     {
+        // Before Start runs: Start evaluates eligibility (ShowStatus, then the loop's first pass) before returning.
+        private static void Prefix(FastForwardSession __instance)
+        {
+            WaypointQueueGrace.Begin(__instance);
+        }
+
         private static void Postfix(FastForwardSession __instance)
         {
             if (__instance.IsFastForwarding) Overlay.Begin(__instance);
@@ -66,7 +72,9 @@ namespace InteractiveFastForward.Patches
 
         private static void Postfix(FastForwardSession __instance)
         {
-            if (!__instance.IsFastForwarding) Overlay.End();
+            if (__instance.IsFastForwarding) return;
+            WaypointQueueGrace.End();
+            Overlay.End();
         }
     }
 
