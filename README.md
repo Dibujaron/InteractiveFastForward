@@ -13,6 +13,7 @@ A Railroader mod that replaces the gray fast-forward screen with a live, full-sc
   - a live clock and day, plus the current speed multiplier (×42);
   - one row per waypoint loco with its speed, distance to go, location and a progress bar;
   - a clickable **Esc · Stop**.
+- When fast forward ends because a loco reached its last waypoint, the 3D view comes back over that loco. If you stop it yourself, the view stays where it was.
 - When fast forward ends, the 3D view comes back underneath and the map fades away. If the map window was open before, it reopens.
 
 ## How it works

@@ -52,6 +52,9 @@ namespace InteractiveFastForward.Ui
         /// </summary>
         private const float LingerSeconds = 6f;
 
+        /// <summary>The game's FastForwardSession.StopSecondsBeforeArrival.</summary>
+        private const float ArrivalSeconds = 3f;
+
         private static readonly AccessTools.FieldRef<FastForwardSession, List<BaseLocomotive>> WaypointLocos =
             AccessTools.FieldRefAccess<FastForwardSession, List<BaseLocomotive>>("_waypointLocomotives");
 
@@ -277,10 +280,54 @@ namespace InteractiveFastForward.Ui
         private void _End()
         {
             if (_session == null) return;
+            BaseLocomotive arrived = ArrivedLoco();
             _session = null;
             IconSmoother.End();
             RestoreMainCamera(); // 3D warms up underneath the still-opaque map
+            if (arrived != null) ShowInWorld(arrived);
             SetPhase(_mapAlpha > 0f ? Phase.Settling : Phase.FadingOut);
+        }
+
+        /// <summary>
+        /// The loco whose arrival at its last waypoint ended this fast forward, or null when something else did (Esc, a
+        /// notice, a deadlock). The game stops within <see cref="ArrivalSeconds"/> of an arrival, or when no loco has a
+        /// waypoint left; a loco with more stops in Waypoint Queue hasn't finished.
+        /// </summary>
+        private BaseLocomotive ArrivedLoco()
+        {
+            List<BaseLocomotive> listed = WaypointLocos(_session);
+            if (listed == null) return null;
+            BaseLocomotive arrived = null;
+            float soonest = ArrivalSeconds;
+            foreach (BaseLocomotive loco in listed)
+            {
+                float? remaining = loco != null ? loco.AutoEngineerPlanner?.RemainingWaypointDistance : null;
+                if (!remaining.HasValue || Wpq.HasNextWaypoint(loco)) continue;
+                float speed = Mathf.Abs(loco.velocity);
+                if (speed <= 0.1f || remaining.Value / speed >= soonest) continue;
+                soonest = remaining.Value / speed;
+                arrived = loco;
+            }
+            if (arrived != null || listed.Count > 0) return arrived;
+
+            // None has a waypoint left: the one that had one last. Work still queued means the player stopped it instead.
+            if (_shown.Any(loco => loco != null && Wpq.HasPendingWork(loco))) return null;
+            return _shown.Where(loco => loco != null).OrderByDescending(loco => _lastListed[loco]).FirstOrDefault();
+        }
+
+        /// <summary>Put the 3D view over a loco (author, 2026-12-22: "we should tp the view to that loco").</summary>
+        private static void ShowInWorld(BaseLocomotive loco)
+        {
+            try
+            {
+                if (loco.IsInBardo || CameraSelector.shared == null) return;
+                CameraSelector.shared.ZoomToCar(loco);
+                Loader.Log($"{loco.DisplayName} reached its last waypoint; view moved to it");
+            }
+            catch (Exception ex)
+            {
+                Loader.LogError($"Moving the view to {loco.DisplayName}: {ex.Message}");
+            }
         }
 
         private bool AcquireMap()
