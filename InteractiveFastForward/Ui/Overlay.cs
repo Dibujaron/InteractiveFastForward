@@ -539,11 +539,15 @@ namespace InteractiveFastForward.Ui
         private void LateUpdate()
         {
             if (_session != null) IconSmoother.Tick();
+            // Silent until the map starts to fade away; the sound then comes back together with the 3D view.
+            bool silent = _session != null || _phase == Phase.Settling;
+            SoundFade.Apply(Approach(SoundFade.Level, silent ? 0f : 1f, silent ? CoverInSeconds : FadeSeconds));
         }
 
         private void OnDestroy()
         {
             RestoreMainCamera();
+            SoundFade.Apply(1f);
             if (_instance == this) _instance = null;
         }
     }
